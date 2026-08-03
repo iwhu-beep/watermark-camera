@@ -41,18 +41,14 @@ final class VideoRecorder: NSObject {
     private var startTime: CMTime = .zero
     private var videoSize: CGSize = .zero
 
-    private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
-    private let recordingQueue = DispatchQueue(label: "com.cameraapp.videorecorder")
+    /// CIContext 单例，避免重复创建
+    private lazy var ciContext: CIContext = {
+        return CIContext(options: [.useSoftwareRenderer: false])
+    }()
 
-    /// 录制完成回调
-    private var completion: ((URL?) -> Void)?
+    /// 文本图层缓存，避免重复创建
+    private lazy var textLayerCache: [String: CATextLayer] = [:]
 
-    /// 输出文件路径
-    private var outputURL: URL?
-
-    /// 当前水印文本
-    private var watermarkText: String = ""
-    
     /// 动态水印文本提供者（每帧调用）
     private var watermarkProvider: (() -> String)?
 
@@ -62,6 +58,15 @@ final class VideoRecorder: NSObject {
     /// 垂直位置（0=底部, 0.5=居中, 1=顶部）
     private var verticalPosition: Double = 0.15
 
+    /// 录制完成回调
+    private var completion: ((URL?) -> Void)?
+
+    /// 输出文件路径
+    private var outputURL: URL?
+
+    /// 当前水印文本（当提供者不可用时使用）
+    private var watermarkText: String = ""
+
     // MARK: - 开始录制
 
     /// 开始录制视频
@@ -69,7 +74,9 @@ final class VideoRecorder: NSObject {
     /// - Parameters:
     ///   - outputURL: 输出文件路径（默认临时目录）
     ///   - videoSize: 视频尺寸
-    ///   - watermarkText: 水印文本
+    ///   - watermarkProvider: 动态水印文本提供者（每帧调用）
+    ///   - fontSizeScale: 字号缩放倍数
+    ///   - verticalPosition: 垂直位置
     ///   - completion: 完成回调，返回文件URL
     func startRecording(
         outputURL: URL? = nil,
@@ -84,7 +91,6 @@ final class VideoRecorder: NSObject {
         self.completion = completion
         self.videoSize = videoSize
         self.watermarkProvider = watermarkProvider
-        self.watermarkText = watermarkProvider()
         self.fontSizeScale = fontSizeScale
         self.verticalPosition = verticalPosition
         self.videoFrameCount = 0

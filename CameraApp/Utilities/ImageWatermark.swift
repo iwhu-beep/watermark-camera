@@ -2,14 +2,15 @@
 //  ImageWatermark.swift
 //  CameraApp
 //
-//  独立水印绘制工具类：在图片左下角绘制信息面板
+//  独立水印绘制工具类：使用 Core Image 绘制图片水印
 //  路径: CameraApp/Utilities/ImageWatermark.swift
 //
 
 import UIKit
+import CoreImage
 
 /// 独立图片水印工具类
-/// 在图片左下角绘制半透明信息面板，显示经纬度、坐标、地址、时间、备注
+/// 使用 Core Image 绘制水印，性能更优
 struct ImageWatermark {
 
     // MARK: - 常量
@@ -28,6 +29,9 @@ struct ImageWatermark {
 
     /// 行间距
     private static let baseLineSpacing: CGFloat = 6
+
+    /// 文本图层缓存
+    private static var textLayerCache: [String: CATextLayer] = [:]
 
     // MARK: - 公开接口
 
@@ -58,89 +62,118 @@ struct ImageWatermark {
         let padding = basePadding * scale
         let cornerRadius = baseCornerRadius * scale
         let lineSpacing = baseLineSpacing * scale
-        let strokeWidth = 1.5 * scale
 
-        // 文字属性
-        let labelAttrs: [NSAttributedString.Key: Any] = [
-            .font: UIFont.systemFont(ofSize: fontSize, weight: .medium),
-            .foregroundColor: UIColor.white.withAlphaComponent(0.8),
-            .strokeColor: UIColor.black,
-            .strokeWidth: -strokeWidth * 0.5
-        ]
-        let valueAttrs: [NSAttributedString.Key: Any] = [
-            .font: UIFont.systemFont(ofSize: fontSize, weight: .medium),
-            .foregroundColor: UIColor.white,
-            .strokeColor: UIColor.black,
-            .strokeWidth: -strokeWidth * 0.5
-        ]
+        // 创建或获取文本图层
+        let textLayer = createTextLayer(for: lines, fontSize: fontSize, scale: scale)
 
+        // 计算面板尺寸
+        let maxWidth = textLayer.frame.width + padding * 2
+        let totalHeight = textLayer.frame.height + padding * 2 + (lines.count > 1 ? lineSpacing : 0)
+        let panelHeight = totalHeight
+
+        // 面板位置（左下角）
+        let panelX = margin
+        let availableY = imgHeight - margin * 2 - panelHeight
+        let panelY = margin + availableY * CGFloat(1.0 - verticalPosition)
+
+        // 创建合成层
+        let rootLayer = CALayer()
+        rootLayer.frame = CGRect(origin: .zero, size: image.size)
+
+        // 添加原图
+        if let cgImage = image.cgImage {
+            let imageLayer = CALayer()
+            imageLayer.frame = CGRect(origin: .zero, size: image.size)
+            imageLayer.contents = AnyObject(unsafeBitCast(cgImage, to: AnyObject.self))
+            rootLayer.addSublayer(imageLayer)
+        }
+
+        // 添加半透明背景面板
+        let panelLayer = createPanelLayer(
+            x: panelX, y: panelY,
+            width: maxWidth, height: panelHeight,
+            cornerRadius: cornerRadius
+        )
+        rootLayer.addSublayer(panelLayer)
+
+        // 添加文本图层
+        textLayer.frame = CGRect(
+            x: panelX + padding,
+            y: panelY + padding,
+            width: maxWidth - padding * 2,
+            height: totalHeight - padding * 2
+        )
+        rootLayer.addSublayer(textLayer)
+
+        // 渲染为 UIImage
         let renderer = UIGraphicsImageRenderer(size: image.size)
         return renderer.image { _ in
-            image.draw(at: .zero)
-
-            // 计算每行尺寸
-            var lineSizes: [(label: CGSize, value: CGSize, full: CGSize)] = []
-            var maxWidth: CGFloat = 0
-            var totalHeight: CGFloat = 0
-
-            for (i, line) in lines.enumerated() {
-                // 拆分标签和值
-                let parts = splitLabelValue(line)
-                let labelSize = parts.label.size(withAttributes: labelAttrs)
-                let valueSize = parts.value.size(withAttributes: valueAttrs)
-                let fullSize = line.size(withAttributes: valueAttrs)
-                lineSizes.append((labelSize, valueSize, fullSize))
-                maxWidth = max(maxWidth, fullSize.width)
-                totalHeight += fullSize.height
-                if i < lines.count - 1 {
-                    totalHeight += lineSpacing
-                }
-            }
-
-            // 面板尺寸
-            let panelWidth = maxWidth + padding * 2
-            let panelHeight = totalHeight + padding * 2
-
-            // 面板位置（左下角）
-            let panelX = margin
-            let availableY = imgHeight - margin * 2 - panelHeight
-            let panelY = margin + availableY * CGFloat(1.0 - verticalPosition)
-
-            // 绘制半透明背景面板
-            let panelRect = CGRect(x: panelX, y: panelY, width: panelWidth, height: panelHeight)
-            let bgPath = UIBezierPath(roundedRect: panelRect, cornerRadius: cornerRadius)
-            UIColor.black.withAlphaComponent(0.55).setFill()
-            bgPath.fill()
-
-            // 绘制文字行
-            var currentY = panelY + padding
-
-            for (i, line) in lines.enumerated() {
-                let parts = splitLabelValue(line)
-                var currentX = panelX + padding
-
-                // 绘制标签部分
-                parts.label.draw(
-                    at: CGPoint(x: currentX, y: currentY),
-                    withAttributes: labelAttrs
-                )
-                currentX += lineSizes[i].label.width
-
-                // 绘制值部分
-                parts.value.draw(
-                    at: CGPoint(x: currentX, y: currentY),
-                    withAttributes: valueAttrs
-                )
-
-                currentY += lineSizes[i].full.height
-                if i < lines.count - 1 {
-                    currentY += lineSpacing
-                }
-            }
+            rootLayer.render(in: UIGraphicsGetCurrentContext()!)
         }
     }
 
     // MARK: - 私有工具
+
+    /// 创建文本图层
+    private static func createTextLayer(for lines: [String], fontSize: CGFloat, scale: CGFloat) -> CATextLayer {
+        // 构建文本内容
+        let text = lines.joined(separator: "\n")
+
+        // 检查缓存
+        if let cachedLayer = textLayerCache[text] {
+            return cachedLayer
+        }
+
+        // 创建新文本图层
+        let textLayer = CATextLayer()
+        textLayer.string = text
+        textLayer.font = UIFont.systemFont(ofSize: fontSize, weight: .medium)
+        textLayer.fontSize = fontSize
+        textLayer.foregroundColor = UIColor.white.cgColor
+        textLayer.shadowColor = UIColor.black.cgColor
+        textLayer.shadowOffset = CGSize(width: 1, height: 1)
+        textLayer.shadowOpacity = 0.8
+        textLayer.shadowRadius = 2
+        textLayer.alignmentMode = .left
+        textLayer.isWrapped = true
+        textLayer.truncationMode = .end
+
+        // 计算文本尺寸
+        let maxWidth = referenceWidth - baseMargin * 2 * scale
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: fontSize, weight: .medium)
+        ]
+
+        let boundingRect = (text as NSString).boundingRect(
+            with: CGSize(width: maxWidth, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
+            attributes: attributes,
+            context: nil
+        )
+
+        textLayer.frame = CGRect(
+            x: 0, y: 0,
+            width: min(boundingRect.width, maxWidth),
+            height: boundingRect.height
+        )
+
+        // 缓存图层
+        textLayerCache[text] = textLayer
+        return textLayer
+    }
+
+    /// 创建半透明背景面板
+    private static func createPanelLayer(x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat, cornerRadius: CGFloat) -> CALayer {
+        let panelLayer = CAShapeLayer()
+
+        let panelRect = CGRect(x: x, y: y, width: width, height: height)
+        let path = UIBezierPath(roundedRect: panelRect, cornerRadius: cornerRadius)
+
+        panelLayer.path = path.cgPath
+        panelLayer.fillColor = UIColor.black.withAlphaComponent(0.55).cgColor
+
+        return panelLayer
+    }
 
     /// 拆分 "标签：值" 格式文本
     private static func splitLabelValue(_ text: String) -> (label: String, value: String) {
