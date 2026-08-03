@@ -289,17 +289,14 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
         // 过滤无效的负精度（表示定位不可用）
         guard location.horizontalAccuracy >= 0 else { return }
 
+        // 仅在新位置精度更优时更新，避免次优结果触发昂贵的逆地理编码
+        if let best = bestLocation {
+            guard location.horizontalAccuracy < best.horizontalAccuracy else { return }
+        }
+        bestLocation = location
+
         invalidateTimer()
         manager.stopUpdatingLocation()
-
-        // 缓存最佳结果
-        if let best = bestLocation {
-            if location.horizontalAccuracy < best.horizontalAccuracy {
-                bestLocation = location
-            }
-        } else {
-            bestLocation = location
-        }
 
         // 进行逆地理编码获取地址
         reverseGeocode(location: location) { [weak self] address in

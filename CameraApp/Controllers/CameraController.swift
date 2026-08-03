@@ -142,32 +142,12 @@ class CameraController: ObservableObject {
             self.session.beginConfiguration()
             self.session.sessionPreset = .high
 
-            // 1. 视频输入（默认后置）
+            // 配置输入
             self.addVideoInput(position: .back)
-
-            // 2. 音频输入
             self.addAudioInput()
 
-            // 3. 照片输出
-            if self.session.canAddOutput(self.photoOutput) {
-                self.session.addOutput(self.photoOutput)
-            }
-
-            // 4. 视频数据输出
-            if self.session.canAddOutput(self.videoOutput) {
-                self.session.addOutput(self.videoOutput)
-                self.videoOutput.videoSettings = [
-                    kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
-                ]
-                self.videoOutput.alwaysDiscardsLateVideoFrames = true
-                self.videoOutput.setSampleBufferDelegate(self.videoDelegate, queue: self.videoQueue)
-            }
-
-            // 5. 音频数据输出
-            if self.session.canAddOutput(self.audioOutput) {
-                self.session.addOutput(self.audioOutput)
-                self.audioOutput.setSampleBufferDelegate(self.videoDelegate, queue: self.audioQueue)
-            }
+            // 配置输出
+            self.setupOutputs()
 
             self.session.commitConfiguration()
 
@@ -180,6 +160,31 @@ class CameraController: ObservableObject {
             }
 
             self.videoDelegate.recorder = self.videoRecorder
+        }
+    }
+
+    // MARK: - 配置输出
+
+    private func setupOutputs() {
+        // 照片输出
+        if session.canAddOutput(photoOutput) {
+            session.addOutput(photoOutput)
+        }
+
+        // 视频数据输出
+        if session.canAddOutput(videoOutput) {
+            session.addOutput(videoOutput)
+            videoOutput.videoSettings = [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+            ]
+            videoOutput.alwaysDiscardsLateVideoFrames = true
+            videoOutput.setSampleBufferDelegate(videoDelegate, queue: videoQueue)
+        }
+
+        // 音频数据输出
+        if session.canAddOutput(audioOutput) {
+            session.addOutput(audioOutput)
+            audioOutput.setSampleBufferDelegate(videoDelegate, queue: audioQueue)
         }
     }
 
@@ -289,10 +294,7 @@ class CameraController: ObservableObject {
         }
 
         // 设置拍照时的视频方向（修正横屏拍摄）
-        if let connection = photoOutput.connection(with: .video),
-           connection.isVideoOrientationSupported {
-            connection.videoOrientation = currentVideoOrientation()
-        }
+        applyCurrentOrientation(to: photoOutput.connection(with: .video))
 
         let settings = AVCapturePhotoSettings()
         settings.flashMode = flashMode.avFlashMode
@@ -315,10 +317,7 @@ class CameraController: ObservableObject {
         }
 
         // 设置视频输出连接方向（修正横屏拍摄）
-        if let connection = videoOutput.connection(with: .video),
-           connection.isVideoOrientationSupported {
-            connection.videoOrientation = currentVideoOrientation()
-        }
+        applyCurrentOrientation(to: videoOutput.connection(with: .video))
 
         let size = videoOutput.recommendedVideoSettingsForAssetWriter(writingTo: .mp4)
         let width = size?[AVVideoWidthKey] as? Int ?? 1920
@@ -350,6 +349,13 @@ class CameraController: ObservableObject {
     }
 
     // MARK: - 内部方法
+
+    /// 为指定连接应用当前设备方向（若支持）
+    private func applyCurrentOrientation(to connection: AVCaptureConnection?) {
+        guard let connection = connection,
+              connection.isVideoOrientationSupported else { return }
+        connection.videoOrientation = currentVideoOrientation()
+    }
 
     /// 获取当前视频方向（根据设备方向）
     private func currentVideoOrientation() -> AVCaptureVideoOrientation {

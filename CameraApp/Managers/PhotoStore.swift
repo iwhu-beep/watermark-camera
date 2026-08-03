@@ -38,6 +38,9 @@ final class PhotoStore: ObservableObject {
     private let recordsKey = "photoRecords"
     private let photosDir: URL
 
+    /// 文件 I/O 专用队列，避免阻塞主线程
+    private let ioQueue = DispatchQueue(label: "com.cameraapp.photostore.io", qos: .utility)
+
     private init() {
         // 在 Documents 目录下创建 Photos 子目录
         let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
@@ -63,22 +66,26 @@ final class PhotoStore: ObservableObject {
         // 保存 JPEG（质量 0.9 节省空间）
         guard let data = image.jpegData(compressionQuality: 0.9) else { return }
 
-        do {
-            try data.write(to: fileURL)
+        ioQueue.async { [weak self] in
+            guard let self = self else { return }
 
-            let record = PhotoRecord(
-                id: UUID(),
-                filePath: fileURL.path,
-                note: note,
-                date: Date(),
-                isVideo: false
-            )
+            do {
+                try data.write(to: fileURL)
 
-            addRecord(record)
-            refreshTodayCount()
-            print("[PhotoStore] 已保存照片: \(fileName), 备注: \(note)")
-        } catch {
-            print("[PhotoStore] 保存照片失败: \(error.localizedDescription)")
+                let record = PhotoRecord(
+                    id: UUID(),
+                    filePath: fileURL.path,
+                    note: note,
+                    date: Date(),
+                    isVideo: false
+                )
+
+                self.addRecord(record)
+                self.refreshTodayCount()
+                print("[PhotoStore] 已保存照片: \(fileName), 备注: \(note)")
+            } catch {
+                print("[PhotoStore] 保存照片失败: \(error.localizedDescription)")
+            }
         }
     }
 
@@ -94,22 +101,26 @@ final class PhotoStore: ObservableObject {
         let fileName = "\(prefix)_\(formatter.string(from: Date())).mp4"
         let destURL = photosDir.appendingPathComponent(fileName)
 
-        do {
-            try FileManager.default.copyItem(at: videoURL, to: destURL)
+        ioQueue.async { [weak self] in
+            guard let self = self else { return }
 
-            let record = PhotoRecord(
-                id: UUID(),
-                filePath: destURL.path,
-                note: note,
-                date: Date(),
-                isVideo: true
-            )
+            do {
+                try FileManager.default.copyItem(at: videoURL, to: destURL)
 
-            addRecord(record)
-            refreshTodayCount()
-            print("[PhotoStore] 已保存视频: \(fileName), 备注: \(note)")
-        } catch {
-            print("[PhotoStore] 保存视频失败: \(error.localizedDescription)")
+                let record = PhotoRecord(
+                    id: UUID(),
+                    filePath: destURL.path,
+                    note: note,
+                    date: Date(),
+                    isVideo: true
+                )
+
+                self.addRecord(record)
+                self.refreshTodayCount()
+                print("[PhotoStore] 已保存视频: \(fileName), 备注: \(note)")
+            } catch {
+                print("[PhotoStore] 保存视频失败: \(error.localizedDescription)")
+            }
         }
     }
 
@@ -149,33 +160,41 @@ final class PhotoStore: ObservableObject {
     /// 删除指定日期的照片文件和记录
     func deleteRecords(for date: Date) {
         let calendar = Calendar.current
-        var records = getAllRecords()
-        let toDelete = records.filter { calendar.isDate($0.date, inSameDayAs: date) }
 
-        // 删除文件
-        for record in toDelete {
-            try? FileManager.default.removeItem(atPath: record.filePath)
+        ioQueue.async { [weak self] in
+            guard let self = self else { return }
+            var records = self.getAllRecords()
+            let toDelete = records.filter { calendar.isDate($0.date, inSameDayAs: date) }
+
+            // 删除文件
+            for record in toDelete {
+                try? FileManager.default.removeItem(atPath: record.filePath)
+            }
+
+            // 移除记录
+            records.removeAll { calendar.isDate($0.date, inSameDayAs: date) }
+            self.saveRecords(records)
+            self.refreshTodayCount()
         }
-
-        // 移除记录
-        records.removeAll { calendar.isDate($0.date, inSameDayAs: date) }
-        saveRecords(records)
-        refreshTodayCount()
     }
 
     /// 删除超过指定天数的旧照片
     func cleanOldRecords(olderThanDays days: Int = 30) {
         let cutoff = Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? Date()
-        var records = getAllRecords()
-        let toDelete = records.filter { $0.date < cutoff }
 
-        for record in toDelete {
-            try? FileManager.default.removeItem(atPath: record.filePath)
+        ioQueue.async { [weak self] in
+            guard let self = self else { return }
+            var records = self.getAllRecords()
+            let toDelete = records.filter { $0.date < cutoff }
+
+            for record in toDelete {
+                try? FileManager.default.removeItem(atPath: record.filePath)
+            }
+
+            records.removeAll { $0.date < cutoff }
+            self.saveRecords(records)
+            self.refreshTodayCount()
         }
-
-        records.removeAll { $0.date < cutoff }
-        saveRecords(records)
-        refreshTodayCount()
     }
 
     /// 计算缓存大小（字节）：包括 Photos 目录 + 临时目录中的 ZIP/VID 文件
@@ -216,29 +235,33 @@ final class PhotoStore: ObservableObject {
 
     /// 清理所有缓存：删除所有照片副本、临时 ZIP、临时视频、ZIP staging 目录
     func clearAllCache() {
-        // 1. 清空 Photos 目录中的文件
-        if let files = try? FileManager.default.contentsOfDirectory(at: photosDir, includingPropertiesForKeys: nil) {
-            for file in files {
-                try? FileManager.default.removeItem(at: file)
-            }
-        }
+        ioQueue.async { [weak self] in
+            guard let self = self else { return }
 
-        // 2. 清空记录
-        saveRecords([])
-
-        // 3. 清理临时目录中的 ZIP、VID、staging 目录
-        let tempDir = FileManager.default.temporaryDirectory
-        if let files = try? FileManager.default.contentsOfDirectory(at: tempDir, includingPropertiesForKeys: nil) {
-            for file in files {
-                let name = file.lastPathComponent
-                if name.hasSuffix(".zip") || name.hasPrefix("VID_") || name.hasPrefix("zip_staging_") {
+            // 1. 清空 Photos 目录中的文件
+            if let files = try? FileManager.default.contentsOfDirectory(at: self.photosDir, includingPropertiesForKeys: nil) {
+                for file in files {
                     try? FileManager.default.removeItem(at: file)
                 }
             }
-        }
 
-        refreshTodayCount()
-        print("[PhotoStore] 缓存已清理")
+            // 2. 清空记录
+            self.saveRecords([])
+
+            // 3. 清理临时目录中的 ZIP、VID、staging 目录
+            let tempDir = FileManager.default.temporaryDirectory
+            if let files = try? FileManager.default.contentsOfDirectory(at: tempDir, includingPropertiesForKeys: nil) {
+                for file in files {
+                    let name = file.lastPathComponent
+                    if name.hasSuffix(".zip") || name.hasPrefix("VID_") || name.hasPrefix("zip_staging_") {
+                        try? FileManager.default.removeItem(at: file)
+                    }
+                }
+            }
+
+            self.refreshTodayCount()
+            print("[PhotoStore] 缓存已清理")
+        }
     }
 
     // MARK: - 私有方法

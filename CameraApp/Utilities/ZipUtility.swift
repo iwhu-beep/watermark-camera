@@ -123,16 +123,17 @@ extension FileManager {
 
             let dstURL = stagingDir.appendingPathComponent(fileName)
 
-            // 检查源文件是否存在
-            if fileExists(atPath: record.filePath) {
-                do {
-                    try copyItem(at: srcURL, to: dstURL)
-                    print("[ZipUtility] 已复制: \(fileName) (\(record.isVideo ? "视频" : "图片"))")
-                } catch {
-                    print("[ZipUtility] 复制失败: \(fileName), 错误: \(error.localizedDescription)")
-                }
-            } else {
+            // 检查源文件是否存在并复制（缺失文件不报错，仅提示跳过）
+            guard fileExists(atPath: record.filePath) else {
                 print("[ZipUtility] 源文件不存在: \(record.filePath)")
+                continue
+            }
+
+            do {
+                try copyItem(at: srcURL, to: dstURL)
+                print("[ZipUtility] 已复制: \(fileName) (\(record.isVideo ? "视频" : "图片"))")
+            } catch {
+                print("[ZipUtility] 复制失败: \(fileName), 错误: \(error.localizedDescription)")
             }
         }
 

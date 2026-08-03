@@ -48,6 +48,9 @@ final class BaiduUploader: NSObject {
 
     private override init() { super.init() }
 
+    /// 文件读取与 MD5 计算专用队列，避免阻塞主线程
+    private let ioQueue = DispatchQueue(label: "com.cameraapp.baidu.io", qos: .userInitiated)
+
     // MARK: - 授权URL
 
     /// 获取 OAuth 授权页面 URL
@@ -136,23 +139,27 @@ final class BaiduUploader: NSObject {
             return
         }
 
-        guard let fileData = try? Data(contentsOf: localURL) else {
-            DispatchQueue.main.async { onFailure(.fileReadFailed) }
-            return
+        ioQueue.async { [weak self] in
+            guard let self = self else { return }
+
+            guard let fileData = try? Data(contentsOf: localURL) else {
+                DispatchQueue.main.async { onFailure(.fileReadFailed) }
+                return
+            }
+
+            print("[BaiduUploader] 上传到: \(remotePath), 大小: \(fileData.count) bytes")
+
+            // 步骤1: 预上传
+            self.precreateFile(
+                accessToken: accessToken,
+                remotePath: remotePath,
+                fileSize: fileData.count,
+                fileData: fileData,
+                onProgress: onProgress,
+                onSuccess: onSuccess,
+                onFailure: onFailure
+            )
         }
-
-        print("[BaiduUploader] 上传到: \(remotePath), 大小: \(fileData.count) bytes")
-
-        // 步骤1: 预上传
-        precreateFile(
-            accessToken: accessToken,
-            remotePath: remotePath,
-            fileSize: fileData.count,
-            fileData: fileData,
-            onProgress: onProgress,
-            onSuccess: onSuccess,
-            onFailure: onFailure
-        )
     }
 
     // MARK: - 预上传

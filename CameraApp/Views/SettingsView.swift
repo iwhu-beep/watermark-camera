@@ -454,6 +454,9 @@ struct SettingsView: View {
             // 获取今天所有照片记录，合并为单个 ZIP
             let allRecords = PhotoStore.shared.getTodayRecords()
 
+            // 在后台线程执行压缩，避免阻塞主线程
+            let zipURL = ZipUtility.createSingleZip(from: allRecords)
+
             DispatchQueue.main.async {
                 isSharing = false
                 if allRecords.isEmpty {
@@ -461,7 +464,7 @@ struct SettingsView: View {
                     return
                 }
 
-                if let zipURL = ZipUtility.createSingleZip(from: allRecords) {
+                if let zipURL = zipURL {
                     shareResult = "已准备 1 个压缩包（\(allRecords.count) 张照片），请选择分享方式"
                     shareItems = [zipURL]
                     showShareSheet = true
