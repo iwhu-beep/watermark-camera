@@ -228,7 +228,6 @@ final class VideoRecorder: NSObject {
             decodeTimeStamp: .invalid
         )
         var outputBuffer: CMSampleBuffer?
-        let count = CMSampleBufferGetNumSamples(sampleBuffer)
 
         guard CMSampleBufferCreateCopyWithNewTiming(
             allocator: kCFAllocatorDefault,

@@ -8,7 +8,7 @@
 
 import Foundation
 import UIKit
-import CommonCrypto
+import CryptoKit
 
 // MARK: - 百度网盘配置
 
@@ -365,16 +365,11 @@ final class BaiduUploader: NSObject {
         task.resume()
     }
 
-    // MARK: - MD5 计算
+    // MARK: - MD5 计算（百度网盘 API 要求 MD5，使用 Insecure.MD5）
 
     private func md5(data: Data) -> String {
-        // 使用 CC_MD5（需要导入 CommonCrypto）
-        let length = Int(CC_MD5_DIGEST_LENGTH)
-        var hash = [UInt8](repeating: 0, count: length)
-        data.withUnsafeBytes { buffer in
-            _ = CC_MD5(buffer.baseAddress, CC_LONG(data.count), &hash)
-        }
-        return hash.map { String(format: "%02x", $0) }.joined()
+        let digest = Insecure.MD5.hash(data: data)
+        return digest.map { String(format: "%02x", $0) }.joined()
     }
 
     // MARK: - 上传 UIImage

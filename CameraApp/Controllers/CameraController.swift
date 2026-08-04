@@ -223,7 +223,7 @@ class CameraController: ObservableObject {
                 print("[Camera] 切换到\((newPosition == .back ? "后置" : "前置"))摄像头")
             } else {
                 // 切换失败，恢复旧的
-                self.addVideoInputInternal(position: self.currentCameraPosition)
+                _ = self.addVideoInputInternal(position: self.currentCameraPosition)
                 print("[Camera] 切换摄像头失败")
             }
 
