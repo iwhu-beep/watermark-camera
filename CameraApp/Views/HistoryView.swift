@@ -315,15 +315,15 @@ struct HistoryView: View {
         BaiduUploader.shared.uploadFile(
             localURL: localURL,
             remotePath: remotePath,
-            onSuccess: { [self] in
+            onSuccess: { [weak self] in
                 // 延迟 0.5 秒后上传下一个，避免过快触发限流
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                    uploadNextRecord(records, index: index + 1, dateFolder: dateFolder)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    self?.uploadNextRecord(records, index: index + 1, dateFolder: dateFolder)
                 }
             },
-            onFailure: { [self] error in
-                isReuploading = false
-                reuploadMessage = "上传失败: \(error.localizedDescription)"
+            onFailure: { [weak self] error in
+                self?.isReuploading = false
+                self?.reuploadMessage = "上传失败: \(error.localizedDescription)"
             }
         )
     }

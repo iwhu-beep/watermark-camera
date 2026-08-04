@@ -56,16 +56,31 @@ struct BaiduAuthView: View {
                 } else {
                     // WebView 授权
                     ZStack {
-                        BaiduWebView(
-                            url: BaiduUploader.shared.authorizationURL(),
-                            onAuthCode: { code in
-                                authCode = code
-                                showCodeInput = true
-                                exchangeCode(code)
-                            },
-                            onLoadComplete: { isLoading = false }
-                        )
-                        .ignoresSafeArea(edges: .bottom)
+                        if let authURL = BaiduUploader.shared.authorizationURL() {
+                            BaiduWebView(
+                                url: authURL,
+                                onAuthCode: { code in
+                                    authCode = code
+                                    showCodeInput = true
+                                    exchangeCode(code)
+                                },
+                                onLoadComplete: { isLoading = false }
+                            )
+                            .ignoresSafeArea(edges: .bottom)
+                        } else {
+                            VStack(spacing: 16) {
+                                Image(systemName: "exclamationmark.triangle")
+                                    .font(.largeTitle)
+                                    .foregroundColor(.orange)
+                                Text("百度网盘凭据未配置")
+                                    .font(.headline)
+                                Text("请在 Secrets.plist 中填写 BaiduAppKey 和 BaiduSecretKey")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                                    .multilineTextAlignment(.center)
+                            }
+                            .padding()
+                        }
 
                         if isLoading {
                             ProgressView("加载中...")

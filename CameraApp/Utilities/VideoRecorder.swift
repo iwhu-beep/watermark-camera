@@ -67,6 +67,14 @@ final class VideoRecorder: NSObject {
     /// 当前水印文本（当提供者不可用时使用）
     private var watermarkText: String = ""
 
+    deinit {
+        // 确保录制中的资源被正确释放
+        if isRecording {
+            assetWriter?.cancelRecording()
+            assetWriter = nil
+        }
+    }
+
     // MARK: - 开始录制
 
     /// 开始录制视频

@@ -155,12 +155,10 @@ class AppSettings: ObservableObject {
         self.useCustomTime = defaults.bool(forKey: "useCustomTime")
         self.customTime = defaults.object(forKey: "customTime") as? Date ?? Date()
 
-        // 自定义经纬度
+        // 自定义经纬度（使用 object(forKey:) 区分"未设置"和"值为0"）
         self.useCustomCoord = defaults.bool(forKey: "useCustomCoord")
-        let savedLon = defaults.double(forKey: "customLongitude")
-        self.customLongitude = savedLon != 0 ? savedLon : 116.407400
-        let savedLat = defaults.double(forKey: "customLatitude")
-        self.customLatitude = savedLat != 0 ? savedLat : 39.904200
+        self.customLongitude = defaults.object(forKey: "customLongitude") as? Double ?? 116.407400
+        self.customLatitude = defaults.object(forKey: "customLatitude") as? Double ?? 39.904200
         self.customAddress = defaults.string(forKey: "customAddress") ?? ""
 
         // 延迟拍摄

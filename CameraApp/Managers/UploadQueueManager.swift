@@ -122,7 +122,10 @@ final class UploadQueueManager: NSObject, ObservableObject {
 
     /// 将 UIImage 保存后加入队列
     func enqueueImage(_ image: UIImage, fileName: String, note: String) {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            print("[UploadQueue] 无法获取 Documents 目录")
+            return
+        }
         let queueDir = docs.appendingPathComponent("UploadQueue", isDirectory: true)
         try? FileManager.default.createDirectory(at: queueDir, withIntermediateDirectories: true)
 
@@ -139,7 +142,10 @@ final class UploadQueueManager: NSObject, ObservableObject {
 
     /// 将视频文件复制后加入队列
     func enqueueVideo(from sourceURL: URL, fileName: String, note: String) {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            print("[UploadQueue] 无法获取 Documents 目录")
+            return
+        }
         let queueDir = docs.appendingPathComponent("UploadQueue", isDirectory: true)
         try? FileManager.default.createDirectory(at: queueDir, withIntermediateDirectories: true)
 
@@ -257,9 +263,10 @@ final class UploadQueueManager: NSObject, ObservableObject {
     /// 清空所有待上传任务
     func clearQueue() {
         // 删除队列目录中的文件
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
-        let queueDir = docs.appendingPathComponent("UploadQueue", isDirectory: true)
-        try? FileManager.default.removeItem(at: queueDir)
+        if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+            let queueDir = docs.appendingPathComponent("UploadQueue", isDirectory: true)
+            try? FileManager.default.removeItem(at: queueDir)
+        }
 
         tasks.removeAll()
         saveTasks()

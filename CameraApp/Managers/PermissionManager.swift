@@ -51,7 +51,7 @@ class PermissionManager: ObservableObject {
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         switch status {
         case .authorized:
-            DispatchQueue.main.async { self.cameraAuthorized = true }
+            DispatchQueue.main.async { [weak self] in self?.cameraAuthorized = true }
             completion()
         case .notDetermined:
             AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
@@ -88,7 +88,7 @@ class PermissionManager: ObservableObject {
 
         switch status {
         case .authorized, .limited:
-            DispatchQueue.main.async { self.photoLibraryAuthorized = true }
+            DispatchQueue.main.async { [weak self] in self?.photoLibraryAuthorized = true }
             completion()
         case .notDetermined:
             if #available(iOS 14, *) {

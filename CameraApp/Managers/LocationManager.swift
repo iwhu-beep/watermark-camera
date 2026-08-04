@@ -108,6 +108,11 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
         manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
     }
 
+    deinit {
+        manager.stopUpdatingLocation()
+        timeoutTimer?.invalidate()
+    }
+
     // MARK: - 权限检查
 
     /// 当前定位权限状态

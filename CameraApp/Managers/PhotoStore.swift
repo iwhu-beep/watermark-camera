@@ -43,7 +43,8 @@ final class PhotoStore: ObservableObject {
 
     private init() {
         // 在 Documents 目录下创建 Photos 子目录
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
         photosDir = docs.appendingPathComponent("Photos", isDirectory: true)
 
         // 确保目录存在

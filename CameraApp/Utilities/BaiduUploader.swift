@@ -13,8 +13,19 @@ import CryptoKit
 // MARK: - 百度网盘配置
 
 struct BaiduConfig {
-    static let appKey = "TlhzZGIrbZkFfDUWjEHi7PQHCDH0mu50"
-    static let secretKey = "npJQQXl3D5MYKtHiNbCjZIIfG862h7l5"
+    /// 从 Secrets.plist 读取凭据（避免硬编码泄露）
+    private static func loadSecret(_ key: String) -> String {
+        guard let url = Bundle.main.url(forResource: "Secrets", withExtension: "plist"),
+              let dict = NSDictionary(contentsOf: url) as? [String: String],
+              let value = dict[key], !value.isEmpty, !value.hasPrefix("YOUR_") else {
+            print("[BaiduConfig] ⚠️ \(key) 未配置，请在 Secrets.plist 中填写")
+            return ""
+        }
+        return value
+    }
+
+    static let appKey: String = loadSecret("BaiduAppKey")
+    static let secretKey: String = loadSecret("BaiduSecretKey")
     static let redirectURI = "oob"
     static let authURL = "https://openapi.baidu.com/oauth/2.0/authorize"
     static let tokenURL = "https://openapi.baidu.com/oauth/2.0/token"
@@ -54,16 +65,16 @@ final class BaiduUploader: NSObject {
     // MARK: - 授权URL
 
     /// 获取 OAuth 授权页面 URL
-    func authorizationURL() -> URL {
-        var components = URLComponents(string: BaiduConfig.authURL)!
-        components.queryItems = [
+    func authorizationURL() -> URL? {
+        var components = URLComponents(string: BaiduConfig.authURL)
+        components?.queryItems = [
             URLQueryItem(name: "response_type", value: "code"),
             URLQueryItem(name: "client_id", value: BaiduConfig.appKey),
             URLQueryItem(name: "redirect_uri", value: BaiduConfig.redirectURI),
             URLQueryItem(name: "scope", value: "basic,netdisk"),
             URLQueryItem(name: "display", value: "mobile")
         ]
-        return components.url!
+        return components?.url
     }
 
     // MARK: - 获取 Access Token
@@ -73,8 +84,8 @@ final class BaiduUploader: NSObject {
         code: String,
         completion: @escaping (Bool, String) -> Void
     ) {
-        var components = URLComponents(string: BaiduConfig.tokenURL)!
-        components.queryItems = [
+        var components = URLComponents(string: BaiduConfig.tokenURL)
+        components?.queryItems = [
             URLQueryItem(name: "grant_type", value: "authorization_code"),
             URLQueryItem(name: "code", value: code),
             URLQueryItem(name: "client_id", value: BaiduConfig.appKey),
@@ -82,7 +93,7 @@ final class BaiduUploader: NSObject {
             URLQueryItem(name: "redirect_uri", value: BaiduConfig.redirectURI)
         ]
 
-        guard let url = components.url else {
+        guard let url = components?.url else {
             completion(false, "无效的 Token URL")
             return
         }
@@ -177,14 +188,18 @@ final class BaiduUploader: NSObject {
         let contentMD5 = md5(data: fileData)
         let blockMD5 = contentMD5
 
-        var components = URLComponents(string: BaiduConfig.precreateURL)!
-        components.path = "/rest/2.0/xpan/file"
-        components.queryItems = [
+        var components = URLComponents(string: BaiduConfig.precreateURL)
+        components?.path = "/rest/2.0/xpan/file"
+        components?.queryItems = [
             URLQueryItem(name: "method", value: "precreate"),
             URLQueryItem(name: "access_token", value: accessToken)
         ]
 
-        var request = URLRequest(url: components.url!)
+        guard let url = components?.url else {
+            DispatchQueue.main.async { onFailure(.uploadFailed("无效的预上传 URL")) }
+            return
+        }
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
 
@@ -319,14 +334,18 @@ final class BaiduUploader: NSObject {
         onSuccess: @escaping () -> Void,
         onFailure: @escaping (BaiduUploadError) -> Void
     ) {
-        var components = URLComponents(string: BaiduConfig.precreateURL)!
-        components.path = "/rest/2.0/xpan/file"
-        components.queryItems = [
+        var components = URLComponents(string: BaiduConfig.precreateURL)
+        components?.path = "/rest/2.0/xpan/file"
+        components?.queryItems = [
             URLQueryItem(name: "method", value: "create"),
             URLQueryItem(name: "access_token", value: accessToken)
         ]
 
-        var request = URLRequest(url: components.url!)
+        guard let url = components?.url else {
+            DispatchQueue.main.async { onFailure(.uploadFailed("无效的创建文件 URL")) }
+            return
+        }
+        var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
 
