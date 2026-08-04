@@ -34,3 +34,6 @@ Package.resolved
 # Environment
 .env
 .env.local
+
+# Secrets (凭据文件，需手动复制 Secrets.plist.example 并填写)
+CameraApp/Secrets.plist
