@@ -100,21 +100,19 @@ struct ContentView: View {
             permissionManager.requestPermissions()
 
             // 设置相机（异步回调确保权限请求后执行）
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                guard let self = self else { return }
-                self.camera.setupCamera()
-                self.camera.onPhotoCaptured = self.handleCapturedPhoto
-                self.camera.onVideoRecorded = self.handleVideoRecorded
-                self.camera.watermarkFontSizeScale = self.settings.watermarkFontSize / 24.0
-                self.camera.watermarkVerticalPosition = self.settings.watermarkVerticalPosition
-                self.camera.watermarkProvider = { [weak self] in
-                    guard let self = self else { return "" }
-                    return self.buildWatermarkText()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                camera.setupCamera()
+                camera.onPhotoCaptured = handleCapturedPhoto
+                camera.onVideoRecorded = handleVideoRecorded
+                camera.watermarkFontSizeScale = settings.watermarkFontSize / 24.0
+                camera.watermarkVerticalPosition = settings.watermarkVerticalPosition
+                camera.watermarkProvider = {
+                    return buildWatermarkText()
                 }
 
                 // 相机就绪后启动定位
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-                    self?.startLocationUpdates()
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    startLocationUpdates()
                 }
             }
         }
