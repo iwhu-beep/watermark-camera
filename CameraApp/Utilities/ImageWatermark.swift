@@ -84,7 +84,7 @@ struct ImageWatermark {
         if let cgImage = image.cgImage {
             let imageLayer = CALayer()
             imageLayer.frame = CGRect(origin: .zero, size: image.size)
-            imageLayer.contents = AnyObject(unsafeBitCast(cgImage, to: AnyObject.self))
+            imageLayer.contents = cgImage
             rootLayer.addSublayer(imageLayer)
         }
 
