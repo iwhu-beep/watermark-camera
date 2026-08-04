@@ -102,7 +102,10 @@ open CameraApp.xcodeproj
 2. 点击授权，跳转百度 OAuth 授权页并登录
 3. 授权成功后自动保存 token，无需重复登录
 
-> 注意：`CameraApp/Utilities/BaiduUploader.swift` 中的 `BaiduConfig` 包含应用的 `appKey` / `secretKey`。如需重新发布，请替换为你自己的百度开放平台应用凭据，并将密钥妥善保管，不要提交到公共仓库。
+> **配置步骤**：
+> 1. 复制 `CameraApp/Secrets.plist.example` → `CameraApp/Secrets.plist`
+> 2. 在 `Secrets.plist` 中填写你的百度开放平台 `appKey` 和 `secretKey`
+> 3. `Secrets.plist` 已在 `.gitignore` 中，不会被提交到仓库
 
 ## SMTP 邮件配置
 
