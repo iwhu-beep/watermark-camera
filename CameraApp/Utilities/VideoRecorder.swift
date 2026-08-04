@@ -70,7 +70,7 @@ final class VideoRecorder: NSObject {
     deinit {
         // 确保录制中的资源被正确释放
         if isRecording {
-            assetWriter?.cancelRecording()
+            assetWriter?.cancelWriting()
             assetWriter = nil
         }
     }
