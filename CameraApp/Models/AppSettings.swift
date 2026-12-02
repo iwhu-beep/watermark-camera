@@ -123,7 +123,7 @@ class AppSettings: ObservableObject {
     }
 
     @Published var smtpPassword: String {
-        didSet { defaults.set(smtpPassword, forKey: "smtpPassword") }
+        didSet { KeychainStore.shared.set(smtpPassword, forKey: "smtpPassword") }
     }
 
     @Published var smtpUseTLS: Bool {
@@ -178,7 +178,7 @@ class AppSettings: ObservableObject {
         let savedPort = defaults.integer(forKey: "smtpPort")
         self.smtpPort = savedPort > 0 ? savedPort : 465
         self.smtpUser = defaults.string(forKey: "smtpUser") ?? ""
-        self.smtpPassword = defaults.string(forKey: "smtpPassword") ?? ""
+        self.smtpPassword = KeychainStore.shared.string(forKey: "smtpPassword") ?? ""
         self.smtpUseTLS = defaults.object(forKey: "smtpUseTLS") == nil ? true : defaults.bool(forKey: "smtpUseTLS")
     }
 }
