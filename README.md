@@ -106,6 +106,7 @@ open CameraApp.xcodeproj
 > 1. 复制 `CameraApp/Secrets.plist.example` → `CameraApp/Secrets.plist`
 > 2. 在 `Secrets.plist` 中填写你的百度开放平台 `appKey` 和 `secretKey`
 > 3. `Secrets.plist` 已在 `.gitignore` 中，不会被提交到仓库
+> 4. CI 构建可在仓库 Actions secrets 中配置 `BAIDU_APP_KEY`、`BAIDU_SECRET_KEY`，workflow 会自动生成 `Secrets.plist`；未配置时 IPA 仍可构建，但百度登录不可用
 
 ## SMTP 邮件配置
 

@@ -25,6 +25,20 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Configure Baidu credentials (optional)
+        env:
+          BAIDU_APP_KEY: ${{ secrets.BAIDU_APP_KEY }}
+          BAIDU_SECRET_KEY: ${{ secrets.BAIDU_SECRET_KEY }}
+        run: |
+          if [ -n "$BAIDU_APP_KEY" ] && [ -n "$BAIDU_SECRET_KEY" ]; then
+            plutil -create xml1 CameraApp/Secrets.plist
+            plutil -insert BaiduAppKey -string "$BAIDU_APP_KEY" CameraApp/Secrets.plist
+            plutil -insert BaiduSecretKey -string "$BAIDU_SECRET_KEY" CameraApp/Secrets.plist
+            echo "Secrets.plist generated from repository secrets."
+          else
+            echo "::warning::BAIDU_APP_KEY / BAIDU_SECRET_KEY 未配置，本次 IPA 的百度登录不可用。"
+          fi
+
       - name: Generate Xcode Project
         run: xcodegen generate
 
